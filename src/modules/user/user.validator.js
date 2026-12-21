@@ -1,0 +1,113 @@
+const Joi = require('joi');
+const { USER_STATUS, ROLES } = require('../../common/constants');
+
+const httpUrl = Joi.string().trim().max(500).uri({ scheme: ['http', 'https'] });
+
+const updateMeSchema = Joi.object({
+  name: Joi.string().allow(''),
+  email: Joi.string().email({ tlds: { allow: false } }).allow(''),
+  avatar: Joi.string().allow(''),
+  timezone: Joi.string(),
+  country: Joi.string().allow(''),
+  school: Joi.string().allow(''),
+  gradeYear: Joi.string().allow(''),
+  qualifications: Joi.string().allow(''),
+  university: Joi.string().allow(''),
+  degree: Joi.string().allow(''),
+  experienceYears: Joi.number().min(0),
+  languages: Joi.array().items(Joi.string()),
+  bio: Joi.string().allow(''),
+  hourlyRate: Joi.number().min(0),
+  currency: Joi.string(),
+  trialLessonAvailable: Joi.boolean(),
+  teachingMode: Joi.string().valid('online', 'offline', 'both'),
+  hourlyRateOnline: Joi.number().min(0),
+  hourlyRateOffline: Joi.number().min(0),
+  location: Joi.object({
+    city: Joi.string().allow(''),
+    state: Joi.string().allow(''),
+    area: Joi.string().allow(''),
+    address: Joi.string().allow(''),
+    postalCode: Joi.string().trim().max(12).pattern(/^[A-Za-z0-9 -]*$/).allow(''),
+    lat: Joi.number(),
+    lng: Joi.number(),
+  }),
+  boardId: Joi.string().hex().length(24).allow('', null),
+  classLevelId: Joi.string().hex().length(24).allow('', null),
+  countryId: Joi.string().hex().length(24).allow('', null),
+  preferredCurrency: Joi.string().allow(''),
+  dateOfBirth: Joi.date().iso().allow('', null),
+  sex: Joi.string().allow(''),
+  introPageUrl: Joi.string().allow(''),
+  whatsappNumber: Joi.string().allow(''),
+  needBasedClasses: Joi.boolean(),
+  areasServed: Joi.array().items(Joi.string().trim().max(80)).max(30),
+  profileLinks: Joi.array()
+    .items(Joi.object({ label: Joi.string().trim().max(60).allow(''), url: httpUrl.required() }))
+    .max(10),
+  defaultDocUrl: httpUrl.allow(''),
+  defaultWhiteboardUrl: httpUrl.allow(''),
+  applyCurrencyToOfferings: Joi.boolean(),
+  meetingProvider: Joi.string().allow(''),
+  addresses: Joi.array().items(Joi.object().unknown(true)),
+  currentAddress: Joi.object().unknown(true),
+  permanentAddress: Joi.object().unknown(true),
+  emergencyContact: Joi.object({
+    name: Joi.string().allow(''),
+    relationship: Joi.string().allow(''),
+    phone: Joi.string().allow(''),
+    email: Joi.string().allow(''),
+  }),
+  identity: Joi.object({
+    type: Joi.string().allow(''),
+    number: Joi.string().allow(''),
+    documentUrl: Joi.string().allow(''),
+  }),
+  gst: Joi.object({
+    hasGst: Joi.boolean(),
+    type: Joi.string().allow(''),
+    number: Joi.string().allow(''),
+    legalName: Joi.string().allow(''),
+    registeredAddress: Joi.string().allow(''),
+    certificateUrl: Joi.string().allow(''),
+  }),
+});
+
+const MEDIA_KINDS = ['avatar', 'introPage', 'identityDoc'];
+
+const mediaSchema = Joi.object({
+  kind: Joi.string().valid(...MEDIA_KINDS).required(),
+});
+
+const adminVoidSchema = Joi.object({
+  reason: Joi.string().allow('').max(500),
+});
+
+const blockSchema = Joi.object({
+  targetUserId: Joi.string().hex().length(24).required(),
+  reason: Joi.string().allow(''),
+});
+
+const adminStatusSchema = Joi.object({
+  status: Joi.string().valid(...Object.values(USER_STATUS)).required(),
+  reason: Joi.string().allow(''),
+  voidOpen: Joi.boolean(),
+});
+
+const adminListQuerySchema = Joi.object({
+  role: Joi.string().valid(...Object.values(ROLES)),
+  status: Joi.string().valid(...Object.values(USER_STATUS)),
+  search: Joi.string().allow(''),
+  page: Joi.number().integer().min(1),
+  limit: Joi.number().integer().min(1).max(100),
+});
+
+module.exports = {
+  updateMeSchema,
+  adminStatusSchema,
+  adminListQuerySchema,
+  blockSchema,
+  mediaSchema,
+  adminVoidSchema,
+  MEDIA_KINDS,
+};
