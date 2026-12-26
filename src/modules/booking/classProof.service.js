@@ -43,6 +43,16 @@ function hashCode(bookingId, phase, code) {
     .digest('hex');
 }
 
+/**
+ * The code for a booking/phase/sequence, derived from the server secret. Re-fetching returns the same
+ * code (so a student and a linked parent see the same digits); "New code" bumps the sequence, which
+ * replaces the stored hash and invalidates the previous code.
+ */
+function deriveCode(bookingId, phase, seq) {
+  const digest = crypto.createHmac('sha256', env.jwtSecret).update(`class-code:${bookingId}:${phase}:${seq}`).digest();
+  return String(digest.readUInt32BE(0) % 1000000).padStart(6, '0');
+}
+
 function safeEqualHex(a, b) {
   if (!a || !b || a.length !== b.length) return false;
   return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
@@ -136,7 +146,7 @@ function assertInWindow(booking, phase, now = Date.now()) {
 }
 
 /** Student / linked parent: issue a fresh 6-digit code for the phase (replaces any earlier one). */
-async function issueCode(user, id, phase) {
+async function issueCode(user, id, phase, { fresh = false } = {}) {
   assertPhase(phase);
   const booking = await loadBooking(id);
   if (!(await canSeeCode(user, booking))) throw new ApiError(403, 'Only the student or a linked parent can see this code');
@@ -151,11 +161,19 @@ async function issueCode(user, id, phase) {
     throw new ApiError(400, 'The tutor has not entered the start code yet');
   }
   assertInWindow(booking, phase);
-  const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const seqKey = phase === 'start' ? 'startCodeSeq' : 'endCodeSeq';
+  const seq = Number(proof[seqKey] || 0) + (fresh ? 1 : 0);
+  const code = deriveCode(booking._id, phase, seq);
   const prefix = phase === 'start' ? 'classProof.startCode' : 'classProof.endCode';
   await Booking.updateOne(
     { _id: booking._id },
-    { $set: { [`${prefix}Hash`]: hashCode(booking._id, phase, code), [`${prefix}ExpiresAt`]: w.closesAt } }
+    {
+      $set: {
+        [`${prefix}Hash`]: hashCode(booking._id, phase, code),
+        [`${prefix}ExpiresAt`]: w.closesAt,
+        [`classProof.${seqKey}`]: seq,
+      },
+    }
   );
   return {
     phase,

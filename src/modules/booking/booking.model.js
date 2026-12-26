@@ -66,6 +66,9 @@ const bookingSchema = new mongoose.Schema(
       startCodeExpiresAt: { type: Date },
       endCodeHash: { type: String, select: false },
       endCodeExpiresAt: { type: Date },
+      // Which code is current per phase; bumped only by "New code" so every device shows the same one.
+      startCodeSeq: { type: Number, default: 0 },
+      endCodeSeq: { type: Number, default: 0 },
       startVerifiedAt: { type: Date },
       startVerifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       endVerifiedAt: { type: Date },

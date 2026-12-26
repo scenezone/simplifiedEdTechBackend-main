@@ -8,7 +8,13 @@ const userRepo = require('../user/user.repo');
 const ApiError = require('../../common/ApiError');
 const User = require('../user/user.model');
 const { escapeRegex } = require('../../utils/regex');
-const { PAYMENT_STATUS, ROLES, TUTOR_PAYOUT_RATE, PLAN_CYCLE_MONTHS } = require('../../common/constants');
+const {
+  PAYMENT_STATUS,
+  BOOKING_STATUS,
+  ROLES,
+  TUTOR_PAYOUT_RATE,
+  PLAN_CYCLE_MONTHS,
+} = require('../../common/constants');
 
 function money(n) {
   return Math.round(Number(n || 0) * 100) / 100;
@@ -206,6 +212,14 @@ async function earningsSummary(tutorUserId) {
 }
 
 async function fulfillPaidPayment(payment) {
+  if (payment.bookingId) {
+    // A class booked against an invoice is held as pending until that invoice is paid.
+    const Booking = require('../booking/booking.model');
+    await Booking.updateOne(
+      { _id: idOf(payment.bookingId), status: BOOKING_STATUS.PENDING },
+      { $set: { status: BOOKING_STATUS.CONFIRMED } }
+    );
+  }
   if (payment.resourceId) {
     const resourceService = require('../resource/resource.service');
     await resourceService.recordPurchase(

@@ -143,7 +143,9 @@ const classProofService = require('./classProof.service');
 const calendarService = require('./calendar.service');
 
 const classCode = asyncHandler(async (req, res) => {
-  const data = await classProofService.issueCode(req.user, req.params.id, String(req.query.phase || 'start'));
+  const data = await classProofService.issueCode(req.user, req.params.id, String(req.query.phase || 'start'), {
+    fresh: req.query.fresh === '1',
+  });
   res.set('Cache-Control', 'no-store');
   return success(res, data);
 });

@@ -274,6 +274,10 @@ async function createBooking(actor, body) {
   const timezone = body.timezone || slot?.timezone || 'UTC';
   const count = body.isRecurring ? Number(body.recurrenceCount || 1) : 1;
   const seriesId = count > 1 ? new mongoose.Types.ObjectId() : undefined;
+  // Credit-paid and free classes are confirmed now; invoiced classes stay pending until the
+  // invoice is paid (payment.service fulfillPaidPayment promotes them).
+  const paysWithCredits = body.useCredits === true || planType === 'subscription';
+  const initialStatus = paysWithCredits || amount <= 0 ? BOOKING_STATUS.CONFIRMED : BOOKING_STATUS.PENDING;
 
   const bookings = [];
   for (let i = 0; i < count; i += 1) {
@@ -290,7 +294,7 @@ async function createBooking(actor, body) {
       startAt: s,
       endAt: e,
       timezone,
-      status: BOOKING_STATUS.CONFIRMED,
+      status: initialStatus,
       meetingStatus: MEETING_STATUS.SCHEDULED,
       isRecurring: Boolean(body.isRecurring),
       recurrenceRule: {
@@ -333,6 +337,7 @@ async function createBooking(actor, body) {
     throw err;
   }
   if (creditSub) await subscriptionService.attachUsage(creditSub._id, created); // [Plans]
+  const awaitingPayment = created.some((b) => b.status === BOOKING_STATUS.PENDING);
 
   const subject = await Subject.findById(body.subjectId).select('name');
   for (let i = 0; i < created.length; i += 1) {
@@ -385,10 +390,12 @@ async function createBooking(actor, body) {
     },
     {
       userId: studentUserId,
-      title: 'Booking confirmed',
+      title: awaitingPayment ? 'Class booked — payment due' : 'Booking confirmed',
       body: creditSub
         ? `Your lesson booking was created and paid with plan credits (${created.length} used).` // [Plans]
-        : 'Your lesson booking was created. Use Pay to settle payment.',
+        : awaitingPayment
+          ? 'Your slot is held. Pay the invoice to confirm the class.'
+          : 'Your lesson booking is confirmed.',
       type: 'booking',
     },
   ]);
@@ -458,7 +465,7 @@ async function attachPaymentStatus(page) {
   const { Payment } = require('../payment/payment.model');
   const ids = page.items.map((b) => b._id);
   const payments = await Payment.find({ bookingId: { $in: ids } })
-    .select('bookingId status amount currency')
+    .select('bookingId status amount currency method refundRequest.status')
     .sort({ createdAt: -1 })
     .lean();
   const byBooking = new Map();
@@ -470,7 +477,17 @@ async function attachPaymentStatus(page) {
     const p = byBooking.get(String(b._id));
     return {
       ...b,
-      payment: p ? { _id: p._id, status: p.status, amount: p.amount, currency: p.currency } : null,
+      payment: p
+        ? {
+            _id: p._id,
+            status: p.status,
+            amount: p.amount,
+            currency: p.currency,
+            method: p.method,
+            // Lets a cancelled, paid class show "Refund requested" instead of offering a second request.
+            refundStatus: p.refundRequest?.status || '',
+          }
+        : null,
     };
   });
   return { ...page, items };
