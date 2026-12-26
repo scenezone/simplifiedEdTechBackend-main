@@ -10,6 +10,11 @@ async function findByPhone(phone) {
   return User.findOne({ phone });
 }
 
+/** Only for password checks: includes the hidden passwordHash field. */
+async function findByPhoneWithPassword(phone) {
+  return User.findOne({ phone }).select('+passwordHash');
+}
+
 async function findByEmail(email) {
   if (!email) return null;
   return User.findOne({ email: new RegExp(`^${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') });
@@ -97,6 +102,7 @@ async function updateParentProfile(userId, data) {
 module.exports = {
   findById,
   findByPhone,
+  findByPhoneWithPassword,
   findByEmail,
   create,
   updateById,

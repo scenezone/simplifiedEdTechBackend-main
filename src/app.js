@@ -30,6 +30,10 @@ const favoriteRoutes = require('./modules/favorite/favorite.routes');
 
 const app = express();
 
+// nginx on the same server proxies to the API: trust its X-Forwarded-For so req.ip is the
+// visitor's address (used by the OTP and login rate limits), not 127.0.0.1.
+app.set('trust proxy', 'loopback');
+
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' },

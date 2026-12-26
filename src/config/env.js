@@ -44,6 +44,25 @@ module.exports = {
     twilioAuthToken: process.env.TWILIO_AUTH_TOKEN || '',
     twilioFrom: process.env.TWILIO_FROM || '',
   },
+  // DLT SMS (India) via smsfortius: login/sign-up and password-reset OTPs.
+  // All four values set = real SMS; otherwise every phone uses DEMO_OTP.
+  fortius: {
+    apiKey: process.env.FORTIUS_API_KEY || '',
+    senderId: process.env.FORTIUS_SENDER_ID || '',
+    loginTemplateId: process.env.FORTIUS_LOGIN_TEMPLATE_ID || '',
+    resetTemplateId: process.env.FORTIUS_RESET_TEMPLATE_ID || '',
+    baseUrl: process.env.FORTIUS_BASE_URL || 'https://smsfortius.work/V2/apikey.php',
+  },
+  // Seeded demo accounts: never texted, always accept DEMO_OTP (even when real SMS is on).
+  demoPhones: (process.env.DEMO_PHONES ?? '9999999999,8888888888,7777777777,6666666666')
+    .split(',')
+    .map((p) => p.replace(/\D/g, ''))
+    .filter(Boolean),
+  otpLimits: {
+    perPhonePerHour: Number(process.env.OTP_PHONE_LIMIT_PER_HOUR) || 5,
+    perIpPerHour: Number(process.env.OTP_IP_LIMIT_PER_HOUR) || 30,
+    resendSeconds: Number(process.env.OTP_RESEND_SECONDS) || 30,
+  },
   payouts: {
     provider: (process.env.PAYOUT_PROVIDER || '').toLowerCase(),
     razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',

@@ -8,6 +8,9 @@ const userSchema = new mongoose.Schema(
     name: { type: String, trim: true, default: '' },
     email: { type: String, trim: true, default: '', index: true },
     googleId: { type: String, trim: true, default: '' },
+    // bcrypt hash; never returned by queries unless asked for with .select('+passwordHash').
+    passwordHash: { type: String, select: false },
+    passwordSetAt: { type: Date },
     avatar: { type: String, default: '' },
     timezone: { type: String, default: 'UTC' },
     country: { type: String, default: '' },
@@ -24,7 +27,23 @@ const userSchema = new mongoose.Schema(
     },
     lastLoginAt: { type: Date },
   },
-  { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
+  {
+    timestamps: true,
+    toJSON: {
+      virtuals: true,
+      transform: (_doc, ret) => {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+    toObject: {
+      virtuals: true,
+      transform: (_doc, ret) => {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  }
 );
 
 module.exports = mongoose.model('User', userSchema);
