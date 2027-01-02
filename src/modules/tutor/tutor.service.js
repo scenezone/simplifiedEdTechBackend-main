@@ -21,6 +21,7 @@ const {
   sanitizeTutorPayload,
   sanitizeTutorSearchItems,
 } = require('../../utils/tutorPrivacy');
+const { publicRef } = require('../../utils/refCode');
 const { storedFileUrl } = require('../../utils/mediaUrl');
 
 const { FavoriteTutor } = require('./tutor.model');
@@ -70,6 +71,41 @@ async function search(query, user) {
     });
   }
   return { ...data, items };
+}
+
+const SHOWCASE_LIMIT = 24;
+
+/**
+ * Tutor cards for the public home page. Visitors are not signed in, so fields are listed one by
+ * one: public name, city and teaching details only, never phone, email or address.
+ * "verified" means documents were reviewed and approved, not just that the profile is listed.
+ */
+async function showcase() {
+  const items = await tutorRepo.showcaseTutors(SHOWCASE_LIMIT);
+  return items.map(({ profile: p, subjects, verified }) => {
+    const mode = p.teachingMode || 'online';
+    const rates = [
+      mode !== 'offline' && (p.hourlyRateOnline || p.hourlyRate),
+      mode !== 'online' && (p.hourlyRateOffline || p.hourlyRate),
+    ].filter((rate) => rate > 0);
+    return {
+      id: String(p.userId._id),
+      name: p.publicName || '',
+      refCode: publicRef(p.userId),
+      verified,
+      avatar: p.userId.avatar || '',
+      city: p.location?.city || '',
+      country: p.userId.country || '',
+      subjects: [...new Set(subjects.map((s) => s.subjectId?.name).filter(Boolean))],
+      experienceYears: p.experienceYears || 0,
+      languages: p.languages || [],
+      teachingMode: mode,
+      rateFrom: rates.length ? Math.min(...rates) : 0,
+      currency: p.currency || '',
+      ratingAvg: p.ratingCount ? p.ratingAvg : 0,
+      ratingCount: p.ratingCount || 0,
+    };
+  });
 }
 
 async function getById(id, user, query = {}) {
@@ -717,6 +753,7 @@ async function removeVideo(tutorUserId, id) {
 
 module.exports = {
   search,
+  showcase,
   getById,
   updateMyProfile,
   addSubjectOffering,

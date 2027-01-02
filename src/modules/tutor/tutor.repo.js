@@ -211,7 +211,7 @@ async function searchTutors(filters, options = {}) {
   const [profiles, total] = await Promise.all([
     TutorProfile.find(profileQuery)
       .populate('userId', 'name avatar country timezone refCode')
-      .sort({ isPremium: -1, premiumRank: -1, ratingAvg: -1 })
+      .sort({ isSample: 1, isPremium: -1, premiumRank: -1, ratingAvg: -1 }) // real tutors before demo ones
       .skip(skip)
       .limit(limit),
     TutorProfile.countDocuments(profileQuery),
@@ -231,6 +231,35 @@ async function searchTutors(filters, options = {}) {
     });
 
   return { items, total, page, limit };
+}
+
+/** Approved, active, real (not sample) tutors for the public home page (no sign-in). Callers must pick public fields. */
+async function showcaseTutors(limit) {
+  const active = await User.find({ role: 'tutor', status: 'active' }).distinct('_id');
+  const profiles = await TutorProfile.find({
+    verificationStatus: 'approved',
+    isSample: { $ne: true },
+    userId: { $in: active },
+  })
+    .select('userId publicName experienceYears languages hourlyRate hourlyRateOnline hourlyRateOffline teachingMode location.city currency ratingAvg ratingCount')
+    .populate('userId', 'avatar country refCode')
+    .sort({ isPremium: -1, premiumRank: -1, ratingAvg: -1, _id: 1 })
+    .limit(limit)
+    .lean();
+  const ids = profiles.map((p) => p.userId._id);
+  const [subjects, checked] = await Promise.all([
+    TutorSubject.find({ tutorUserId: { $in: ids } })
+      .select('tutorUserId subjectId')
+      .populate('subjectId', 'name')
+      .lean(),
+    TutorVerification.find({ tutorUserId: { $in: ids }, status: 'approved' }).distinct('tutorUserId'),
+  ]);
+  const verifiedIds = new Set(checked.map(String));
+  return profiles.map((profile) => ({
+    profile,
+    verified: verifiedIds.has(String(profile.userId._id)),
+    subjects: subjects.filter((s) => String(s.tutorUserId) === String(profile.userId._id)),
+  }));
 }
 
 async function getTutorDetail(tutorUserId) {
@@ -420,6 +449,7 @@ async function deleteVideo(id, tutorUserId) {
 module.exports = {
   withoutBookedOverlaps,
   searchTutors,
+  showcaseTutors,
   getTutorDetail,
   upsertOffering,
   listOfferings,

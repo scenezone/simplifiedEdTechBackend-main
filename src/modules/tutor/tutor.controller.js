@@ -9,6 +9,12 @@ const search = asyncHandler(async (req, res) => {
   return success(res, data);
 });
 
+const showcase = asyncHandler(async (req, res) => {
+  const data = await tutorService.showcase();
+  res.set('Cache-Control', 'public, max-age=300');
+  return success(res, data);
+});
+
 const getById = asyncHandler(async (req, res) => {
   const data = await tutorService.getById(req.params.id, req.user, req.query);
   return success(res, data);
@@ -182,6 +188,7 @@ const removeVideo = asyncHandler(async (req, res) => {
 
 module.exports = {
   search,
+  showcase,
   getById,
   updateMe,
   addOffering,

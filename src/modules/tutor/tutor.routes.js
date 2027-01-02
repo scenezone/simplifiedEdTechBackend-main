@@ -27,6 +27,8 @@ const router = express.Router();
 const tutorOnly = [authenticate, authorize(ROLES.TUTOR)];
 
 router.get('/', authenticate, controller.search);
+// Public: the home page shows these before anyone signs in.
+router.get('/showcase', controller.showcase);
 router.get('/favorites', authenticate, authorize(ROLES.STUDENT, ROLES.PARENT), controller.listFavorites);
 router.post('/:id/favorite', authenticate, authorize(ROLES.STUDENT, ROLES.PARENT), controller.addFavorite);
 router.delete('/:id/favorite', authenticate, authorize(ROLES.STUDENT, ROLES.PARENT), controller.removeFavorite);

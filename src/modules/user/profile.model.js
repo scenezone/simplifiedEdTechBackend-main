@@ -136,6 +136,10 @@ const tutorProfileSchema = new mongoose.Schema(
     isPremium: { type: Boolean, default: false, index: true },
     premiumUntil: { type: Date },
     premiumRank: { type: Number, default: 0 },
+    // Name the tutor agreed to show publicly, e.g. "Mr Suman". Blank: the home page shows the reference code.
+    publicName: { type: String, trim: true, default: '' },
+    // Demo or seeded tutor: still works in the app, never shown on the public home page.
+    isSample: { type: Boolean, default: false },
     trialLessonAvailable: { type: Boolean, default: true },
     verificationStatus: {
       type: String,
