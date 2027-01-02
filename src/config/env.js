@@ -9,6 +9,7 @@ module.exports = {
   otpExpiryMinutes: Number(process.env.OTP_EXPIRY_MINUTES) || 10,
   nodeEnv: process.env.NODE_ENV || 'development',
   uploadDir: process.env.UPLOAD_DIR || 'uploads',
+  privateUploadDir: process.env.PRIVATE_UPLOAD_DIR || 'private-uploads',
   s3: {
     region: process.env.AWS_REGION || process.env.S3_REGION || '',
     bucket: process.env.S3_BUCKET || process.env.AWS_S3_BUCKET_NAME || '',

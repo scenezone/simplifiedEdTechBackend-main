@@ -47,6 +47,11 @@ const updateCampaign = asyncHandler(async (req, res) => {
   return success(res, data);
 });
 
+const contact = asyncHandler(async (req, res) => {
+  await cmsService.createContactMessage(req.body, req.ip);
+  return created(res, null, 'Message sent');
+});
+
 const createTicket = asyncHandler(async (req, res) => {
   const data = await cmsService.createTicket(req.user.id, req.body);
   return created(res, data, 'Ticket created');
@@ -77,6 +82,7 @@ module.exports = {
   listCampaigns,
   createCampaign,
   updateCampaign,
+  contact,
   createTicket,
   listTickets,
   listMyTickets,

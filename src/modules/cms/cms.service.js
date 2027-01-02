@@ -1,6 +1,8 @@
 const cmsRepo = require('./cms.repo');
 const notificationService = require('../notification/notification.service');
+const User = require('../user/user.model');
 const ApiError = require('../../common/ApiError');
+const { ROLES, USER_STATUS } = require('../../common/constants');
 
 async function createAnnouncement(userId, body) {
   return cmsRepo.createAnnouncement({ ...body, createdBy: userId });
@@ -60,6 +62,52 @@ async function createTicket(userId, body = {}) {
   return cmsRepo.createTicket(data);
 }
 
+const CONTACT_TOPICS = {
+  general: 'General question',
+  booking: 'Booking a class',
+  payment: 'Fees and payments',
+  tutor_application: 'Becoming a tutor',
+  complaint: 'Complaint',
+};
+const CONTACT_MAX_PER_HOUR = 5;
+const HOUR_MS = 60 * 60 * 1000;
+const contactLog = new Map(); // visitor address -> times; one API process, so memory is enough
+
+function assertCanContact(ip, now = Date.now()) {
+  for (const [key, times] of contactLog) {
+    const recent = times.filter((t) => now - t < HOUR_MS);
+    if (recent.length) contactLog.set(key, recent);
+    else contactLog.delete(key);
+  }
+  const mine = contactLog.get(ip) || [];
+  if (mine.length >= CONTACT_MAX_PER_HOUR) {
+    throw new ApiError(429, 'Too many messages sent. Please try again in an hour, or call us.');
+  }
+  contactLog.set(ip, [...mine, now]);
+}
+
+/** Message from the public contact form: becomes a support ticket and alerts every admin. */
+async function createContactMessage({ name, phone = '', email = '', topic, message, website }, ip) {
+  if (website) return; // a bot filled in the hidden field: pretend it worked
+  assertCanContact(ip);
+  const ticket = await cmsRepo.createTicket({
+    contact: { name, phone, email },
+    subject: CONTACT_TOPICS[topic],
+    description: message,
+    category: topic,
+  });
+  const admins = await User.find({ role: ROLES.ADMIN, status: USER_STATUS.ACTIVE }).distinct('_id');
+  await notificationService.notifyMany(
+    admins.map((userId) => ({
+      userId,
+      title: 'New message from the website',
+      body: `${name}: ${CONTACT_TOPICS[topic]}`,
+      type: 'support',
+      meta: { ticketId: ticket._id },
+    }))
+  );
+}
+
 async function updateTicket(id, body = {}) {
   const existing = await cmsRepo.findTicketById(id);
   if (!existing) throw new ApiError(404, 'Ticket not found');
@@ -68,7 +116,7 @@ async function updateTicket(id, body = {}) {
   if (body.adminNote !== undefined) patch.adminNote = String(body.adminNote);
   const item = await cmsRepo.updateTicket(id, patch);
   if (!item) throw new ApiError(404, 'Ticket not found');
-  if (patch.status && patch.status !== existing.status) {
+  if (existing.userId && patch.status && patch.status !== existing.status) {
     await notificationService.notify(
       existing.userId,
       'Support ticket updated',
@@ -103,6 +151,7 @@ module.exports = {
   updateCampaign,
   listCampaigns,
   createTicket,
+  createContactMessage,
   updateTicket,
   listTickets,
   listMyTickets,

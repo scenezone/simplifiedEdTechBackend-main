@@ -23,6 +23,7 @@ const {
 } = require('../../utils/tutorPrivacy');
 const { publicRef } = require('../../utils/refCode');
 const { storedFileUrl } = require('../../utils/mediaUrl');
+const { removePrivateFile } = require('../../utils/privateFiles');
 
 const { FavoriteTutor } = require('./tutor.model');
 const favoriteService = require('../favorite/favorite.service');
@@ -581,8 +582,10 @@ async function removeVerificationDocument(tutorUserId, field, docId) {
   const doc = verification?.documents?.[field]?.id(docId);
   if (!doc) throw new ApiError(404, 'Document not found');
   if (doc.status === 'approved') throw new ApiError(400, 'Approved documents cannot be removed');
+  const { url } = doc;
   doc.deleteOne();
   await verification.save();
+  await removePrivateFile(tutorUserId, url);
   return verification;
 }
 

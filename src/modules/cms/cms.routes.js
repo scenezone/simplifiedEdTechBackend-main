@@ -3,7 +3,7 @@ const controller = require('./cms.controller');
 const { authenticate, authorize } = require('../../middleware/auth');
 const { ROLES } = require('../../common/constants');
 const { validate } = require('../../middleware/validate');
-const { updateTicketSchema } = require('./cms.validator');
+const { updateTicketSchema, contactSchema } = require('./cms.validator');
 
 const router = express.Router();
 
@@ -28,6 +28,8 @@ router.delete('/configs/:key', authenticate, authorize(ROLES.ADMIN), controller.
 router.get('/campaigns', authenticate, authorize(ROLES.ADMIN), controller.listCampaigns);
 router.post('/campaigns', authenticate, authorize(ROLES.ADMIN), controller.createCampaign);
 router.patch('/campaigns/:id', authenticate, authorize(ROLES.ADMIN), controller.updateCampaign);
+
+router.post('/contact', validate(contactSchema), controller.contact);
 
 router.post('/tickets', authenticate, controller.createTicket);
 router.get('/tickets/mine', authenticate, controller.listMyTickets);

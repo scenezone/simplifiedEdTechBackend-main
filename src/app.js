@@ -49,6 +49,7 @@ app.get('/health', (_req, res) => {
   res.json({ success: true, message: 'IBDP Tutoring API is healthy' });
 });
 
+app.use('/api/files', require('./modules/file/file.routes'));
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/students', studentRoutes);

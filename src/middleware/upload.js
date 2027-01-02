@@ -3,6 +3,7 @@ const fs = require('fs');
 const multer = require('multer');
 const env = require('../config/env');
 const { s3Enabled, putObject } = require('../utils/s3');
+const { savePrivateFile } = require('../utils/privateFiles');
 const ApiError = require('../common/ApiError');
 
 const uploadRoot = path.resolve(process.cwd(), env.uploadDir);
@@ -51,8 +52,14 @@ function collectFiles(req) {
   return list;
 }
 
-async function persistOne(file) {
+async function persistOne(file, req, isPrivate) {
   const folder = FOLDER_BY_FIELD[file.fieldname] || 'media';
+  if (folder === 'verification' || isPrivate?.(req)) {
+    file.location = await savePrivateFile(req.user.id, file.originalname, file.buffer);
+    file.filename = file.location.split('/').pop();
+    file.buffer = undefined;
+    return;
+  }
   const name = `${Date.now()}-${safeName(file.originalname)}`;
   const prefix = env.s3.keyPrefix ? `${env.s3.keyPrefix.replace(/\/$/, '')}/` : '';
   const key = `${prefix}${folder}/${name}`;
@@ -75,15 +82,15 @@ async function persistOne(file) {
   file.buffer = undefined;
 }
 
-async function persistReqFiles(req) {
-  await Promise.all(collectFiles(req).map(persistOne));
+async function persistReqFiles(req, isPrivate) {
+  await Promise.all(collectFiles(req).map((file) => persistOne(file, req, isPrivate)));
 }
 
-function wrap(middleware) {
+function wrap(middleware, isPrivate) {
   return (req, res, next) => {
     middleware(req, res, (err) => {
       if (err) return next(err);
-      persistReqFiles(req)
+      persistReqFiles(req, isPrivate)
         .then(() => next())
         .catch((e) => next(new ApiError(502, e.message || 'File upload failed')));
     });
@@ -110,7 +117,9 @@ const rawProfileMedia = multer({
 });
 
 const profileMediaUpload = {
-  single: (field) => wrap(rawProfileMedia.single(field)),
+  // Everything except the picture and the intro page is an identity document.
+  single: (field) =>
+    wrap(rawProfileMedia.single(field), (req) => !['avatar', 'introPage'].includes(req.body?.kind)),
 };
 
 module.exports = {
